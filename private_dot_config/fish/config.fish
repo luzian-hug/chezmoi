@@ -57,7 +57,7 @@ end
 # FILE VIEWER / EDITOR (vf)
 # =========================================================
 
-function vf
+function fv 
     set file (fzf --height 80% --reverse \
         --preview 'bat --style=numbers --color=always {}')
 
@@ -71,3 +71,6 @@ end
 
 bind \cr fzf_history_search
 bind \cf vf
+
+# Created by `pipx` on 2026-07-07 07:58:23
+set PATH $PATH /home/developer/.local/bin
