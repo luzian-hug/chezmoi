@@ -204,8 +204,7 @@ fzf_history_search() {
 }
 zle -N fzf_history_search && bindkey '^R' fzf_history_search
 
-# Ctrl+F: fv.  (fish config still has `bind \cf vf` from before the vf→fv rename
-# in 8cb5cb5 — that runs virtualfish and only prints its help.)
+# Ctrl+F: fv
 _fv_widget() { zle -I; fv </dev/tty; zle reset-prompt }
 zle -N _fv_widget && bindkey '^F' _fv_widget
 

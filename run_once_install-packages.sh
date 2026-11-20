@@ -32,7 +32,6 @@ fi
 echo "Detected: $DISTRO"
 
 COMMON_PACKAGES=(
-    fish
     zsh
     zsh-autosuggestions
     zsh-syntax-highlighting
@@ -87,7 +86,6 @@ install_arch_fonts() {
 
 install_fedora() {
     sudo dnf install -y \
-        fish \
         zsh \
         zsh-autosuggestions \
         zsh-syntax-highlighting \
@@ -122,7 +120,6 @@ install_debian() {
     sudo apt update
 
     sudo apt install -y \
-        fish \
         zsh \
         zsh-autosuggestions \
         zsh-syntax-highlighting \
