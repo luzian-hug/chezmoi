@@ -33,6 +33,9 @@ echo "Detected: $DISTRO"
 
 COMMON_PACKAGES=(
     fish
+    zsh
+    zsh-autosuggestions
+    zsh-syntax-highlighting
     kitty
     starship
     chezmoi
@@ -85,6 +88,9 @@ install_arch_fonts() {
 install_fedora() {
     sudo dnf install -y \
         fish \
+        zsh \
+        zsh-autosuggestions \
+        zsh-syntax-highlighting \
         kitty \
         chezmoi \
         neovim \
@@ -117,6 +123,9 @@ install_debian() {
 
     sudo apt install -y \
         fish \
+        zsh \
+        zsh-autosuggestions \
+        zsh-syntax-highlighting \
         kitty \
         neovim \
         fzf \

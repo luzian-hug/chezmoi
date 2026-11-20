@@ -1,0 +1,267 @@
+# =========================================================
+# zsh config that mimics the fish setup in ~/.config/fish
+# =========================================================
+# Works as ~/.zshrc, or in the playground via  ZDOTDIR=~/zsh-test/zdotdir zsh
+
+ZCONF=${ZDOTDIR:-$HOME}                                   # history lives here
+ZSH_DATA=${XDG_DATA_HOME:-$HOME/.local/share}/zsh         # generated completions
+ZSH_CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/zsh             # compdump / completion cache
+# where the Fedora packages zsh-autosuggestions / zsh-syntax-highlighting live
+: ${ZSH_PLUGIN_ROOT:=/usr/share}
+
+
+# =========================================================
+# CORE SHELL SETUP            (fish: config.fish top section)
+# =========================================================
+
+export EDITOR=nvim
+
+# PATH = fish_user_paths + universal PATH from fish_variables.
+# typeset -U keeps entries unique (fish does the same).
+typeset -U path PATH
+path=(
+  $HOME/.nvm/versions/node/v24.21.0/bin
+  $HOME/go/bin
+  /opt/st/stm32cubeclt_1.22.0/GNU-tools-for-STM32/bin
+  /usr/local/STMicroelectronics/STM32Cube/STM32CubeProgrammer/bin
+  $HOME/.virtualenvs/zephyr/bin        # was in your fish universal PATH
+  $path
+  $HOME/.local/bin                     # pipx
+)
+export PATH
+
+# --- options that make zsh behave like fish ...
+setopt AUTO_CD                 # type a directory name to cd into it
+setopt AUTO_PUSHD PUSHD_IGNORE_DUPS PUSHD_SILENT   # `cd -<TAB>` = dirh/prevd
+setopt NO_BEEP
+setopt COMPLETE_IN_WORD ALWAYS_TO_END
+# ... and like bash, so pasted bash snippets just work
+setopt INTERACTIVE_COMMENTS    # `# comments` in pasted commands
+setopt NO_NOMATCH              # unmatched globs stay literal (pip install foo[bar], URLs with ?)
+
+# Ctrl+W / Alt+Backspace stop at / and = (like fish)
+WORDCHARS=${WORDCHARS//[\/=]}
+
+# --- history: big, shared live between sessions (fish does this too)
+HISTFILE=$ZCONF/.zsh_history
+HISTSIZE=100000
+SAVEHIST=100000
+setopt EXTENDED_HISTORY SHARE_HISTORY HIST_IGNORE_ALL_DUPS HIST_IGNORE_SPACE \
+       HIST_REDUCE_BLANKS HIST_FIND_NO_DUPS
+
+
+# =========================================================
+# COMPLETION                  (fish: pager menu, fuzzy, descriptions)
+# =========================================================
+
+mkdir -p $ZSH_DATA/completions $ZSH_CACHE
+fpath=($ZSH_DATA/completions $fpath)
+
+# copilot: equivalent of ~/.config/fish/completions/copilot.fish (generated once)
+if [[ ! -s $ZSH_DATA/completions/_copilot ]] && (( $+commands[copilot] )); then
+  local _c=$(copilot completion zsh 2>/dev/null)
+  [[ $_c == '#compdef'* ]] && print -r -- $_c > $ZSH_DATA/completions/_copilot
+  unset _c
+fi
+
+zmodload zsh/complist
+autoload -Uz compinit && compinit -d $ZSH_CACHE/zcompdump
+
+zstyle ':completion:*' menu select                       # navigable menu like fish's pager
+zstyle ':completion:*' matcher-list \
+  'm:{a-zA-Z}={A-Za-z}' 'r:|[._-]=* r:|=*' 'l:|=* r:|=*'   # case-insensitive + substring, like fish
+zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}
+zstyle ':completion:*' group-name ''
+zstyle ':completion:*' verbose yes
+zstyle ':completion:*:descriptions' format '%F{yellow}-- %d --%f'
+zstyle ':completion:*:warnings' format '%F{red}-- no matches --%f'
+zstyle ':completion:*' use-cache on
+zstyle ':completion:*' cache-path $ZSH_CACHE/zcompcache
+zstyle ':completion:*:*:kill:*' menu yes select
+zstyle ':completion:*:*:*:*:processes' command 'ps -u $USER -o pid,user,comm -w'
+
+
+# =========================================================
+# PROMPT + TOOLS              (starship / zoxide, same configs as fish)
+# =========================================================
+
+(( $+commands[starship] )) && eval "$(starship init zsh)"
+(( $+commands[zoxide] ))   && eval "$(zoxide init zsh)"
+
+# nvm (fish used a fixed node path above; this lazy-loads nvm only when you call it)
+export NVM_DIR=$HOME/.nvm
+nvm() { unfunction nvm; source $NVM_DIR/nvm.sh; nvm "$@" }
+
+
+# =========================================================
+# ALIASES
+# =========================================================
+
+alias ls="eza"
+alias ll="ls -lah"
+alias l="ll"
+
+
+# =========================================================
+# FUNCTIONS                   (ported 1:1 from config.fish)
+# =========================================================
+
+# ZOXIDE FUZZY DIRECTORY JUMP (zi) — overrides zoxide's built-in zi, like in fish
+zi() {
+  local dir
+  dir=$(zoxide query -l | fzf --height 40% --reverse) && [[ -n $dir ]] && cd -- "$dir"
+}
+
+# FILE VIEWER / EDITOR (fv)
+fv() {
+  local file
+  file=$(fzf --height 80% --reverse \
+           --preview 'bat --style=numbers --color=always {}') \
+    && [[ -n $file ]] && nvim -- "$file"
+}
+
+# --- virtualfish replacement: same `vf` verbs you use in fish -------------
+export WORKON_HOME=${WORKON_HOME:-$HOME/.virtualenvs}
+export VIRTUAL_ENV_DISABLE_PROMPT=1      # starship shows the venv already
+vf() {
+  local cmd=${1:-help}; (( $# )) && shift
+  case $cmd in
+    activate|a)
+      [[ -f $WORKON_HOME/$1/bin/activate ]] || { print -u2 "vf: no virtualenv '$1'"; return 1 }
+      (( $+functions[deactivate] )) && deactivate
+      source $WORKON_HOME/$1/bin/activate ;;
+    deactivate|d) (( $+functions[deactivate] )) && deactivate ;;
+    ls)           print -l $WORKON_HOME/*/bin/activate(N:h:h:t) ;;
+    new|n)        # vf new [virtualenv options] NAME
+      local name=${@[-1]}
+      [[ -n $name ]] || { print -u2 "usage: vf new [options] NAME"; return 1 }
+      if (( $+commands[virtualenv] )); then virtualenv "${@[1,-2]}" $WORKON_HOME/$name
+      else python3 -m venv "${@[1,-2]}" $WORKON_HOME/$name; fi && vf activate $name ;;
+    rm)           [[ -n $1 && -d $WORKON_HOME/$1 ]] && rm -rI -- $WORKON_HOME/$1 ;;
+    cd)           [[ -n $VIRTUAL_ENV ]] && cd -- $VIRTUAL_ENV ;;
+    *)            print "usage: vf {activate|deactivate|ls|new|rm|cd} [name]" ;;
+  esac
+}
+_vf() {
+  if (( CURRENT == 2 )); then compadd activate deactivate ls new rm cd
+  elif [[ $words[2] == (activate|a|rm) ]]; then compadd $WORKON_HOME/*/bin/activate(N:h:h:t)
+  fi
+}
+compdef _vf vf
+
+
+# =========================================================
+# KEY BINDINGS
+# =========================================================
+
+bindkey -e                                    # emacs-style, as in fish
+
+# Up/Down: search history by what's already typed (fish behaviour)
+autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
+zle -N up-line-or-beginning-search
+zle -N down-line-or-beginning-search
+bindkey '^[[A' up-line-or-beginning-search   '^[OA' up-line-or-beginning-search
+bindkey '^[[B' down-line-or-beginning-search '^[OB' down-line-or-beginning-search
+
+# Home/End/Delete, Ctrl+←/→ word jumps, Ctrl+Backspace / Ctrl+Del kill word
+bindkey '^[[H' beginning-of-line '^[OH' beginning-of-line '^[[1~' beginning-of-line
+bindkey '^[[F' end-of-line       '^[OF' end-of-line       '^[[4~' end-of-line
+bindkey '^[[3~' delete-char
+bindkey '^[[1;5C' forward-word  '^[[1;3C' forward-word     # Ctrl/Alt+→ (also accepts one word of suggestion)
+bindkey '^[[1;5D' backward-word '^[[1;3D' backward-word
+bindkey '^H' backward-kill-word '^[[3;5~' kill-word
+bindkey '^[[Z' reverse-menu-complete                       # Shift+Tab
+
+# Alt+E / Alt+V: edit command line in $EDITOR (fish Alt+E)
+autoload -Uz edit-command-line && zle -N edit-command-line
+bindkey '^[e' edit-command-line '^[v' edit-command-line
+
+# Alt+H: man page for the current command (fish Alt+H)
+(( $+aliases[run-help] )) && unalias run-help
+autoload -Uz run-help run-help-git run-help-sudo
+bindkey '^[h' run-help
+
+# Alt+S: prepend sudo (fish Alt+S)
+_prepend_sudo() { [[ $BUFFER == sudo\ * ]] && BUFFER=${BUFFER#sudo } || BUFFER="sudo $BUFFER"; CURSOR=$#BUFFER }
+zle -N _prepend_sudo && bindkey '^[s' _prepend_sudo
+
+# Alt+P: append "| less" (fish Alt+P)
+_append_pager() { BUFFER+=" | less"; CURSOR=$#BUFFER }
+zle -N _append_pager && bindkey '^[p' _append_pager
+
+# Ctrl+R: fzf_history_search — same fzf options as your fish function,
+# prefilled with the current line, newest first, deduplicated, multi-line safe.
+zmodload zsh/parameter
+fzf_history_search() {
+  local -a entries; local -A seen; local k v result
+  for k in ${(Onk)history}; do
+    v=$history[$k]; (( $+seen[$v] )) && continue; seen[$v]=1; entries+=($v)
+  done
+  result=$(print -rNC1 -- $entries | fzf --read0 --height 80% --reverse \
+             --scheme=history --query="$BUFFER" --prompt="history > ")
+  [[ -n $result ]] && { BUFFER=$result; CURSOR=$#BUFFER }
+  zle reset-prompt
+}
+zle -N fzf_history_search && bindkey '^R' fzf_history_search
+
+# Ctrl+F: fv.  (fish config still has `bind \cf vf` from before the vf→fv rename
+# in 8cb5cb5 — that runs virtualfish and only prints its help.)
+_fv_widget() { zle -I; fv </dev/tty; zle reset-prompt }
+zle -N _fv_widget && bindkey '^F' _fv_widget
+
+
+# =========================================================
+# PLUGINS (fish built-ins): autosuggestions + syntax highlighting
+# =========================================================
+# Fedora: sudo dnf install zsh-autosuggestions zsh-syntax-highlighting
+
+_load_plugin() {
+  local f=$ZSH_PLUGIN_ROOT/$1/$1.zsh
+  if [[ -r $f ]]; then source $f
+  else print -P "%F{yellow}[zsh] $1 missing → sudo dnf install $1%f"; fi
+}
+
+# Autosuggestions: grey text from history, then from completions (like fish)
+ZSH_AUTOSUGGEST_STRATEGY=(history completion)
+ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=8'          # fish_color_autosuggestion: brblack
+ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=200
+_load_plugin zsh-autosuggestions
+# → / End accept the whole suggestion, Ctrl/Alt+→ accept one word.
+
+# Syntax highlighting, colours taken from your fish theme (`set -S fish_color_*`)
+typeset -A ZSH_HIGHLIGHT_STYLES
+ZSH_HIGHLIGHT_STYLES=(
+  unknown-token            fg=9            # fish_color_error   brred
+  reserved-word            fg=default      # fish_color_command (--reset)
+  alias                    fg=default
+  suffix-alias             fg=default
+  global-alias             fg=default
+  builtin                  fg=default
+  function                 fg=default
+  command                  fg=default
+  precommand               fg=default
+  hashed-command           fg=default
+  autodirectory            fg=default,underline
+  commandseparator         fg=green        # fish_color_end
+  path                     underline       # fish_color_valid_path
+  path_prefix              underline
+  globbing                 fg=14           # fish_color_operator brcyan
+  history-expansion        fg=14
+  single-hyphen-option     fg=cyan         # fish_color_param
+  double-hyphen-option     fg=cyan
+  default                  fg=cyan
+  single-quoted-argument   fg=yellow       # fish_color_quote
+  double-quoted-argument   fg=yellow
+  dollar-quoted-argument   fg=yellow
+  rc-quote                 fg=14
+  back-quoted-argument     fg=14
+  dollar-double-quoted-argument    fg=14   # fish_color_operator
+  back-double-quoted-argument      fg=14   # fish_color_escape
+  back-dollar-quoted-argument      fg=14
+  assign                   fg=default
+  redirection              fg=cyan,bold    # fish_color_redirection
+  comment                  fg=red          # fish_color_comment
+  arg0                     fg=default
+)
+_load_plugin zsh-syntax-highlighting            # must be last
+unfunction _load_plugin
