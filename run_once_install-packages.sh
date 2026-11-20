@@ -166,16 +166,16 @@ install_rclone() {
     sudo -v ; curl https://rclone.org/install.sh | sudo bash    
 }
 
-change_shell_to_fish() {
-    if command -v fish >/dev/null 2>&1; then
-        if [ "$SHELL" != "$(command -v fish)" ]; then
-            echo "Changing default shell to fish..."
-            chsh -s "$(command -v fish)"
+change_shell_to_zsh() {
+    if command -v zsh >/dev/null 2>&1; then
+        if [ "$SHELL" != "$(command -v zsh)" ]; then
+            echo "Changing default shell to zsh..."
+            chsh -s "$(command -v zsh)"
         else
-            echo "Fish already default shell."
+            echo "zsh already default shell."
         fi
     else
-        echo "Fish not installed, skipping shell change."
+        echo "zsh not installed, skipping shell change."
     fi
 }
 
@@ -195,6 +195,6 @@ case "$DISTRO" in
 
 install_rclone
 
-change_shell_to_fish
+change_shell_to_zsh
 
 echo "Done."
