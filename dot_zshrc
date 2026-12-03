@@ -97,7 +97,7 @@ nvm() { unfunction nvm; source $NVM_DIR/nvm.sh; nvm "$@" }
 # ALIASES
 # =========================================================
 
-alias ls="eza"
+(( $+commands[eza] )) && alias ls="eza"
 alias ll="ls -lah"
 alias l="ll"
 

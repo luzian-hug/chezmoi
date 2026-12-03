@@ -1,0 +1,6 @@
+# Only applied in containers (see .chezmoiignore): the login shell there is bash and
+# chsh needs root, so interactive shells switch to zsh. Commands (bash -c ...) stay in bash.
+[ -f /etc/bashrc ] && . /etc/bashrc
+if [[ $- == *i* && -z ${BASH_EXECUTION_STRING:-} ]] && command -v zsh >/dev/null; then
+    exec zsh
+fi

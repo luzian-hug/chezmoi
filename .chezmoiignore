@@ -1,0 +1,11 @@
+install.sh
+
+{{- /* Containers (podman: /run/.containerenv, docker: /.dockerenv) get only the shell setup. */}}
+{{ if or (stat "/run/.containerenv") (stat "/.dockerenv") }}
+.config/kitty
+.config/nvim
+.config/systemd
+install-packages.sh
+{{ else }}
+.bashrc
+{{ end }}
