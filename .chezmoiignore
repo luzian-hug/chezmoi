@@ -5,7 +5,8 @@ install.sh
 .config/kitty
 .config/nvim
 .config/systemd
-install-packages.sh
+install-host-packages.sh
 {{ else }}
 .bashrc
+install-container-packages.sh
 {{ end }}
